@@ -507,36 +507,36 @@ function check_language_strings() {
 	fi
 }
 
-#Download the language strings file
-function download_language_strings_file() {
-
-	debug_print
-
-	local lang_file_downloaded=0
-	remote_language_strings_file=$(timeout -s SIGTERM 15 curl -L ${urlscript_language_strings_file} 2> /dev/null)
-
-	if [[ -n "${remote_language_strings_file}" ]] && [[ "${remote_language_strings_file}" != "${curl_404_error}" ]]; then
-		lang_file_downloaded=1
-	else
+#Download a shell file to a temporary path and check its syntax.
+function download_shell_file() {
+	local url="${1}" destination="${2}"
+	if ! timeout -s SIGTERM 15 curl --fail --silent --show-error -L "${url}" -o "${destination}"; then
 		http_proxy_detect
-		if [ "${http_proxy_set}" -eq 1 ]; then
-
-			remote_language_strings_file=$(timeout -s SIGTERM 15 curl --proxy "${http_proxy}" -L ${urlscript_language_strings_file} 2> /dev/null)
-			if [[ -n "${remote_language_strings_file}" ]] && [[ "${remote_language_strings_file}" != "${curl_404_error}" ]]; then
-				lang_file_downloaded=1
-			fi
+		if [ "${http_proxy_set}" -ne 1 ] ||
+			! timeout -s SIGTERM 15 curl --fail --silent --show-error --proxy "${http_proxy}" -L "${url}" -o "${destination}"; then
+			return 1
 		fi
 	fi
+	[ -s "${destination}" ] && bash -n "${destination}"
+}
 
-	if [ "${lang_file_downloaded}" -eq 1 ]; then
-		echo "${remote_language_strings_file}" > "${scriptfolder}${language_strings_file}"
-		chmod +x "${scriptfolder}${language_strings_file}" > /dev/null 2>&1
-		#shellcheck source=./language_strings.sh
-		source "${scriptfolder}${language_strings_file}"
-		return 0
-	else
-		return 1
+#Download the language strings file
+function download_language_strings_file() {
+	debug_print
+	local candidate version
+	candidate=$(mktemp "${scriptfolder}.language_strings.XXXXXX") || return 1
+	if download_shell_file "${urlscript_language_strings_file}" "${candidate}"; then
+		version=$(sed -n 's/^[[:space:]]*language_strings_version="\([^"]*\)".*/\1/p' "${candidate}" | head -n 1)
+		if [ "${version}" = "${language_strings_expected_version}" ] &&
+			grep -q 'function initialize_language_strings()' "${candidate}" &&
+			chmod +x "${candidate}" && mv -f "${candidate}" "${scriptfolder}${language_strings_file}"; then
+			#shellcheck source=./language_strings.sh
+			source "${scriptfolder}${language_strings_file}"
+			return 0
+		fi
 	fi
+	rm -f "${candidate}"
+	return 1
 }
 
 #Set messages for language_strings handling
@@ -4492,7 +4492,7 @@ function custom_certificates_integration() {
 function validate_certificates() {
 
 	debug_print
-	local certsresult
+	local certsresult cert_public_key key_public_key
 	certsresult=0
 
 	if ! [ -f "${1}server.pem" ] || ! [ -r "${1}server.pem" ] || ! [ -f "${1}ca.pem" ] || ! [ -r "${1}ca.pem" ] || ! [ -f "${1}server.key" ] || ! [ -r "${1}server.key" ]; then
@@ -4500,8 +4500,16 @@ function validate_certificates() {
 	else
 		if ! openssl x509 -in "${1}server.pem" -inform "PEM" -checkend "0" > /dev/null 2>&1 || ! openssl x509 -in "${1}ca.pem" -inform "PEM" -checkend "0" > /dev/null 2>&1; then
 			certsresult=2
-		elif ! openssl rsa -in "${1}server.key" -passin "pass:${2}" -check > /dev/null 2>&1; then
+		elif ! openssl verify -CAfile "${1}ca.pem" "${1}server.pem" > /dev/null 2>&1; then
+			certsresult=2
+		elif ! openssl pkey -in "${1}server.key" -passin "pass:${2}" -check -noout > /dev/null 2>&1; then
 			certsresult=3
+		else
+			cert_public_key=$(openssl x509 -in "${1}server.pem" -pubkey -noout 2> /dev/null)
+			key_public_key=$(openssl pkey -in "${1}server.key" -passin "pass:${2}" -pubout 2> /dev/null)
+			if [ -z "${cert_public_key}" ] || [ "${cert_public_key}" != "${key_public_key}" ]; then
+				certsresult=3
+			fi
 		fi
 	fi
 
@@ -7501,6 +7509,11 @@ function control_routing_status() {
 	local etset=""
 	local agpid=""
 	local et_still_running=0
+	local state_lock
+	if [ "${2}" != "locked" ]; then
+		exec {state_lock}>"${system_tmpdir}.state.lock" || return 1
+		flock -x "${state_lock}" || return 1
+	fi
 
 	if [ "${1}" = "start" ]; then
 		readarray -t AIRGEDDON_PIDS 2> /dev/null < <(cat < "${system_tmpdir}${ag_orchestrator_file}" 2> /dev/null)
@@ -7547,6 +7560,10 @@ function control_routing_status() {
 			echo "${original_routing_status}" > /proc/sys/net/ipv4/ip_forward 2> /dev/null
 		fi
 	fi
+	if [ "${2}" != "locked" ]; then
+		flock -u "${state_lock}"
+		exec {state_lock}>&-
+	fi
 }
 
 #Clean temporary files
@@ -7567,9 +7584,14 @@ function clean_tmpfiles() {
 			rm -rf "${beef_path}${beef_file}" > /dev/null 2>&1
 		fi
 
+		local state_lock
+		exec {state_lock}>"${system_tmpdir}.state.lock" || return 1
+		flock -x "${state_lock}" || return 1
 		if is_last_airgeddon_instance; then
 			delete_instance_orchestrator_file
 		fi
+		flock -u "${state_lock}"
+		exec {state_lock}>&-
 	else
 		rm -rf "${tmpdir}bl.txt" > /dev/null 2>&1
 		rm -rf "${tmpdir}target.txt" > /dev/null 2>&1
@@ -7638,13 +7660,27 @@ function clean_routing_rules() {
 
 	debug_print
 
-	control_routing_status "end"
-	clean_initialize_iptables_nftables "end"
-
-	if is_last_airgeddon_instance && [[ -n "${system_tmpdir}${routing_tmp_file}" ]]; then
-		restore_iptables_nftables
-		rm -rf "${system_tmpdir}${routing_tmp_file}" > /dev/null 2>&1
+	local state_lock restore_status=0
+	exec {state_lock}>"${system_tmpdir}.state.lock" || return 1
+	flock -x "${state_lock}" || return 1
+	control_routing_status "end" "locked"
+	if [ -f "${system_tmpdir}${routing_tmp_file}" ]; then
+		clean_initialize_iptables_nftables "end"
+	else
+		clean_this_instance_iptables_nftables
 	fi
+
+	if is_last_airgeddon_instance && [ -f "${system_tmpdir}${routing_tmp_file}" ]; then
+		if restore_iptables_nftables; then
+			rm -f "${system_tmpdir}${routing_tmp_file}"
+		else
+			echo "Failed to restore firewall rules from ${system_tmpdir}${routing_tmp_file}" >&2
+			restore_status=1
+		fi
+	fi
+	flock -u "${state_lock}"
+	exec {state_lock}>&-
+	return "${restore_status}"
 }
 
 #Save iptables/nftables rules
@@ -7652,10 +7688,14 @@ function save_iptables_nftables() {
 
 	debug_print
 
-	if [ "${iptables_nftables}" -eq 1 ]; then
-		"${iptables_cmd}" list ruleset > "${system_tmpdir}${routing_tmp_file}" 2> /dev/null
+	local backup
+	backup=$(mktemp "${system_tmpdir}firewall.XXXXXX") || return 1
+	if { [ "${iptables_nftables}" -eq 1 ] && "${iptables_cmd}" list ruleset > "${backup}"; } ||
+		{ [ "${iptables_nftables}" -ne 1 ] && "${iptables_cmd}-save" > "${backup}"; }; then
+		mv -f "${backup}" "${system_tmpdir}${routing_tmp_file}" || return 1
 	else
-		"${iptables_cmd}-save" > "${system_tmpdir}${routing_tmp_file}" 2> /dev/null
+		rm -f "${backup}"
+		return 1
 	fi
 }
 
@@ -7959,6 +7999,20 @@ function initialize_instance_settings() {
 
 	debug_print
 
+	local runtime_dir="/tmp/airgeddon-${EUID}"
+	if [ ! -e "${runtime_dir}" ] && [ ! -L "${runtime_dir}" ]; then
+		(umask 077; mkdir "${runtime_dir}" 2> /dev/null) || true
+	fi
+	if [ -L "${runtime_dir}" ] || [ ! -d "${runtime_dir}" ] ||
+		[ "$(stat -c '%u:%a' "${runtime_dir}" 2> /dev/null)" != "${EUID}:700" ]; then
+		echo "Cannot use private runtime directory: ${runtime_dir}" >&2
+		exit 1
+	fi
+	system_tmpdir="${runtime_dir}/"
+	kea_runtime_lock_dir="${system_tmpdir}ag.kea_runtime_lock"
+	local state_lock
+	exec {state_lock}>"${system_tmpdir}.state.lock" || exit 1
+	flock -x "${state_lock}" || exit 1
 	agpid_to_use="${BASHPID}"
 
 	instance_setter
@@ -7975,6 +8029,8 @@ function initialize_instance_settings() {
 		create_instance_orchestrator_file
 		register_instance_pid
 	fi
+	flock -u "${state_lock}"
+	exec {state_lock}>&-
 }
 
 #Detect number of the alive airgeddon instances and set the next one if apply
@@ -8000,19 +8056,18 @@ function instance_setter() {
 		airgeddon_instance_name="ag${dir_number}"
 		local airgeddon_instance_dir="${airgeddon_instance_name}/"
 
-		if [ -d "${system_tmpdir}${airgeddon_instance_dir}" ]; then
-			while true; do
+		while ! mkdir -m 700 "${system_tmpdir}${airgeddon_instance_dir}" 2> /dev/null; do
+			if [ -e "${system_tmpdir}${airgeddon_instance_dir}" ]; then
 				dir_number=$((dir_number + 1))
 				airgeddon_instance_name="ag${dir_number}"
 				airgeddon_instance_dir="${airgeddon_instance_name}/"
-				if [ ! -d "${system_tmpdir}${airgeddon_instance_dir}" ]; then
-					break
-				fi
-			done
-		fi
+			else
+				echo "Cannot create instance directory in ${system_tmpdir}" >&2
+				exit 1
+			fi
+		done
 
 		tmpdir="${system_tmpdir}${airgeddon_instance_dir}"
-		mkdir -p "${tmpdir}" > /dev/null 2>&1
 	fi
 }
 
@@ -11534,8 +11589,11 @@ function set_show_charset() {
 function exec_aircrack_bruteforce_attack() {
 
 	debug_print
+
+	local quoted_enteredpath
+	printf -v quoted_enteredpath '%q' "${enteredpath}"
 	rm -rf "${tmpdir}${aircrack_pot_tmp}" > /dev/null 2>&1
-	aircrack_cmd="crunch \"${minlength}\" \"${maxlength}\" \"${charset}\" | aircrack-ng -a 2 -b \"${bssid}\" -l \"${tmpdir}${aircrack_pot_tmp}\" -w - \"${enteredpath}\" ${colorize}"
+	aircrack_cmd="crunch \"${minlength}\" \"${maxlength}\" \"${charset}\" | aircrack-ng -a 2 -b \"${bssid}\" -l \"${tmpdir}${aircrack_pot_tmp}\" -w - ${quoted_enteredpath} ${colorize}"
 	eval "${aircrack_cmd}"
 	language_strings "${language}" 115 "read"
 }
@@ -11545,8 +11603,13 @@ function exec_aircrack_dictionary_attack() {
 
 	debug_print
 
+	local quoted_enteredpath
+	printf -v quoted_enteredpath '%q' "${enteredpath}"
+	local quoted_DICTIONARY
+	printf -v quoted_DICTIONARY '%q' "${DICTIONARY}"
+
 	rm -rf "${tmpdir}${aircrack_pot_tmp}" > /dev/null 2>&1
-	aircrack_cmd="aircrack-ng -a 2 -b \"${bssid}\" -l \"${tmpdir}${aircrack_pot_tmp}\" -w \"${DICTIONARY}\" \"${enteredpath}\" ${colorize}"
+	aircrack_cmd="aircrack-ng -a 2 -b \"${bssid}\" -l \"${tmpdir}${aircrack_pot_tmp}\" -w ${quoted_DICTIONARY} ${quoted_enteredpath} ${colorize}"
 	eval "${aircrack_cmd}"
 	language_strings "${language}" 115 "read"
 }
@@ -11556,9 +11619,14 @@ function exec_jtr_dictionary_attack() {
 
 	debug_print
 
+	local quoted_jtrenterpriseenteredpath
+	printf -v quoted_jtrenterpriseenteredpath '%q' "${jtrenterpriseenteredpath}"
+	local quoted_DICTIONARY
+	printf -v quoted_DICTIONARY '%q' "${DICTIONARY}"
+
 	rm -rf "${tmpdir}jtrtmp"* > /dev/null 2>&1
 
-	jtr_cmd="john \"${jtrenterpriseenteredpath}\" --format=netntlm-naive --wordlist=\"${DICTIONARY}\" --pot=\"${tmpdir}${jtr_pot_tmp}\" --encoding=UTF-8 | tee \"${tmpdir}${jtr_output_file}\" ${colorize}"
+	jtr_cmd="john ${quoted_jtrenterpriseenteredpath} --format=netntlm-naive --wordlist=${quoted_DICTIONARY} --pot=\"${tmpdir}${jtr_pot_tmp}\" --encoding=UTF-8 | tee \"${tmpdir}${jtr_output_file}\" ${colorize}"
 	eval "${jtr_cmd}"
 	language_strings "${language}" 115 "read"
 }
@@ -11568,9 +11636,12 @@ function exec_jtr_bruteforce_attack() {
 
 	debug_print
 
+	local quoted_jtrenterpriseenteredpath
+	printf -v quoted_jtrenterpriseenteredpath '%q' "${jtrenterpriseenteredpath}"
+
 	rm -rf "${tmpdir}jtrtmp"* > /dev/null 2>&1
 
-	jtr_cmd="crunch \"${minlength}\" \"${maxlength}\" \"${charset}\" | john \"${jtrenterpriseenteredpath}\" --stdin --format=netntlm-naive --pot=\"${tmpdir}${jtr_pot_tmp}\" --encoding=UTF-8 | tee \"${tmpdir}${jtr_output_file}\" ${colorize}"
+	jtr_cmd="crunch \"${minlength}\" \"${maxlength}\" \"${charset}\" | john ${quoted_jtrenterpriseenteredpath} --stdin --format=netntlm-naive --pot=\"${tmpdir}${jtr_pot_tmp}\" --encoding=UTF-8 | tee \"${tmpdir}${jtr_output_file}\" ${colorize}"
 	eval "${jtr_cmd}"
 	language_strings "${language}" 115 "read"
 }
@@ -11580,13 +11651,18 @@ function exec_hashcat_dictionary_attack() {
 
 	debug_print
 
+	local quoted_hashcatenterpriseenteredpath
+	printf -v quoted_hashcatenterpriseenteredpath '%q' "${hashcatenterpriseenteredpath}"
+	local quoted_DICTIONARY
+	printf -v quoted_DICTIONARY '%q' "${DICTIONARY}"
+
 	if [ "${1}" = "personal_handshake_pmkid_capture" ]; then
-		hashcat_cmd="hashcat -m ${hashcat_handshake_cracking_plugin} -a 0 \"${tmpdir}${hashcat_tmp_file}\" \"${DICTIONARY}\" --potfile-disable -o \"${tmpdir}${hashcat_pot_tmp}\"${hashcat_cmd_fix} | tee \"${tmpdir}${hashcat_output_file}\" ${colorize}"
+		hashcat_cmd="hashcat -m ${hashcat_handshake_cracking_plugin} -a 0 \"${tmpdir}${hashcat_tmp_file}\" ${quoted_DICTIONARY} --potfile-disable -o \"${tmpdir}${hashcat_pot_tmp}\"${hashcat_cmd_fix} | tee \"${tmpdir}${hashcat_output_file}\" ${colorize}"
 	elif [ "${1}" = "personal_handshake_pmkid_hash" ]; then
-		hashcat_cmd="hashcat -m ${hashcat_pmkid_cracking_plugin} -a 0 \"${tmpdir}${hashcat_tmp_file}\" \"${DICTIONARY}\" --potfile-disable -o \"${tmpdir}${hashcat_pot_tmp}\"${hashcat_cmd_fix} | tee \"${tmpdir}${hashcat_output_file}\" ${colorize}"
+		hashcat_cmd="hashcat -m ${hashcat_pmkid_cracking_plugin} -a 0 \"${tmpdir}${hashcat_tmp_file}\" ${quoted_DICTIONARY} --potfile-disable -o \"${tmpdir}${hashcat_pot_tmp}\"${hashcat_cmd_fix} | tee \"${tmpdir}${hashcat_output_file}\" ${colorize}"
 	else
 		rm -rf "${tmpdir}hctmp"* > /dev/null 2>&1
-		hashcat_cmd="hashcat -m ${hashcat_enterprise_cracking_plugin} -a 0 \"${hashcatenterpriseenteredpath}\" \"${DICTIONARY}\" --potfile-disable -o \"${tmpdir}${hashcat_pot_tmp}\"${hashcat_cmd_fix} | tee \"${tmpdir}${hashcat_output_file}\" ${colorize}"
+		hashcat_cmd="hashcat -m ${hashcat_enterprise_cracking_plugin} -a 0 ${quoted_hashcatenterpriseenteredpath} ${quoted_DICTIONARY} --potfile-disable -o \"${tmpdir}${hashcat_pot_tmp}\"${hashcat_cmd_fix} | tee \"${tmpdir}${hashcat_output_file}\" ${colorize}"
 	fi
 	eval "${hashcat_cmd}"
 	language_strings "${language}" 115 "read"
@@ -11597,13 +11673,16 @@ function exec_hashcat_bruteforce_attack() {
 
 	debug_print
 
+	local quoted_hashcatenterpriseenteredpath
+	printf -v quoted_hashcatenterpriseenteredpath '%q' "${hashcatenterpriseenteredpath}"
+
 	if [ "${1}" = "personal_handshake_pmkid_capture" ]; then
 		hashcat_cmd="hashcat -m ${hashcat_handshake_cracking_plugin} -a 3 \"${tmpdir}${hashcat_tmp_file}\" ${charset} --increment --increment-min=${minlength} --increment-max=${maxlength} --potfile-disable -o \"${tmpdir}${hashcat_pot_tmp}\"${hashcat_cmd_fix} | tee \"${tmpdir}${hashcat_output_file}\" ${colorize}"
 	elif [ "${1}" = "personal_handshake_pmkid_hash" ]; then
 		hashcat_cmd="hashcat -m ${hashcat_pmkid_cracking_plugin} -a 3 \"${tmpdir}${hashcat_tmp_file}\" ${charset} --increment --increment-min=${minlength} --increment-max=${maxlength} --potfile-disable -o \"${tmpdir}${hashcat_pot_tmp}\"${hashcat_cmd_fix} | tee \"${tmpdir}${hashcat_output_file}\" ${colorize}"
 	else
 		rm -rf "${tmpdir}hctmp"* > /dev/null 2>&1
-		hashcat_cmd="hashcat -m ${hashcat_enterprise_cracking_plugin} -a 3 \"${hashcatenterpriseenteredpath}\" ${charset} --increment --increment-min=${minlength} --increment-max=${maxlength} --potfile-disable -o \"${tmpdir}${hashcat_pot_tmp}\"${hashcat_cmd_fix} | tee \"${tmpdir}${hashcat_output_file}\" ${colorize}"
+		hashcat_cmd="hashcat -m ${hashcat_enterprise_cracking_plugin} -a 3 ${quoted_hashcatenterpriseenteredpath} ${charset} --increment --increment-min=${minlength} --increment-max=${maxlength} --potfile-disable -o \"${tmpdir}${hashcat_pot_tmp}\"${hashcat_cmd_fix} | tee \"${tmpdir}${hashcat_output_file}\" ${colorize}"
 	fi
 	eval "${hashcat_cmd}"
 	language_strings "${language}" 115 "read"
@@ -11614,13 +11693,20 @@ function exec_hashcat_rulebased_attack() {
 
 	debug_print
 
+	local quoted_hashcatenterpriseenteredpath
+	printf -v quoted_hashcatenterpriseenteredpath '%q' "${hashcatenterpriseenteredpath}"
+	local quoted_DICTIONARY
+	printf -v quoted_DICTIONARY '%q' "${DICTIONARY}"
+	local quoted_RULES
+	printf -v quoted_RULES '%q' "${RULES}"
+
 	if [ "${1}" = "personal_handshake_pmkid_capture" ]; then
-		hashcat_cmd="hashcat -m ${hashcat_handshake_cracking_plugin} -a 0 \"${tmpdir}${hashcat_tmp_file}\" \"${DICTIONARY}\" -r \"${RULES}\" --potfile-disable -o \"${tmpdir}${hashcat_pot_tmp}\"${hashcat_cmd_fix} | tee \"${tmpdir}${hashcat_output_file}\" ${colorize}"
+		hashcat_cmd="hashcat -m ${hashcat_handshake_cracking_plugin} -a 0 \"${tmpdir}${hashcat_tmp_file}\" ${quoted_DICTIONARY} -r ${quoted_RULES} --potfile-disable -o \"${tmpdir}${hashcat_pot_tmp}\"${hashcat_cmd_fix} | tee \"${tmpdir}${hashcat_output_file}\" ${colorize}"
 	elif [ "${1}" = "personal_handshake_pmkid_hash" ]; then
-		hashcat_cmd="hashcat -m ${hashcat_pmkid_cracking_plugin} -a 0 \"${tmpdir}${hashcat_tmp_file}\" \"${DICTIONARY}\" -r \"${RULES}\" --potfile-disable -o \"${tmpdir}${hashcat_pot_tmp}\"${hashcat_cmd_fix} | tee \"${tmpdir}${hashcat_output_file}\" ${colorize}"
+		hashcat_cmd="hashcat -m ${hashcat_pmkid_cracking_plugin} -a 0 \"${tmpdir}${hashcat_tmp_file}\" ${quoted_DICTIONARY} -r ${quoted_RULES} --potfile-disable -o \"${tmpdir}${hashcat_pot_tmp}\"${hashcat_cmd_fix} | tee \"${tmpdir}${hashcat_output_file}\" ${colorize}"
 	else
 		rm -rf "${tmpdir}hctmp"* > /dev/null 2>&1
-		hashcat_cmd="hashcat -m ${hashcat_enterprise_cracking_plugin} -a 0 \"${hashcatenterpriseenteredpath}\" \"${DICTIONARY}\" -r \"${RULES}\" --potfile-disable -o \"${tmpdir}${hashcat_pot_tmp}\"${hashcat_cmd_fix} | tee \"${tmpdir}${hashcat_output_file}\" ${colorize}"
+		hashcat_cmd="hashcat -m ${hashcat_enterprise_cracking_plugin} -a 0 ${quoted_hashcatenterpriseenteredpath} ${quoted_DICTIONARY} -r ${quoted_RULES} --potfile-disable -o \"${tmpdir}${hashcat_pot_tmp}\"${hashcat_cmd_fix} | tee \"${tmpdir}${hashcat_output_file}\" ${colorize}"
 	fi
 	eval "${hashcat_cmd}"
 	language_strings "${language}" 115 "read"
@@ -11796,12 +11882,18 @@ function exec_asleap_attack() {
 
 	debug_print
 
+	local quoted_DICTIONARY
+	printf -v quoted_DICTIONARY '%q' "${DICTIONARY}"
+
 	rm -rf "${tmpdir}${asleap_pot_tmp}" > /dev/null 2>&1
 
 	if [ "${1}" != "offline_menu" ]; then
 		[[ "${enterprise_captured_challenges_responses[${enterprise_username}]}" =~ (([0-9a-zA-Z]{2}:?)+)[[:blank:]]/[[:blank:]](.*) ]] && enterprise_asleap_challenge="${BASH_REMATCH[1]}" && enterprise_asleap_response="${BASH_REMATCH[3]}"
 	fi
-	asleap_cmd="asleap -C \"${enterprise_asleap_challenge}\" -R \"${enterprise_asleap_response}\" -W \"${DICTIONARY}\" -v | tee \"${tmpdir}${asleap_pot_tmp}\" ${colorize}"
+	local quoted_challenge quoted_response
+	printf -v quoted_challenge '%q' "${enterprise_asleap_challenge}"
+	printf -v quoted_response '%q' "${enterprise_asleap_response}"
+	asleap_cmd="asleap -C ${quoted_challenge} -R ${quoted_response} -W ${quoted_DICTIONARY} -v | tee \"${tmpdir}${asleap_pot_tmp}\" ${colorize}"
 	eval "${asleap_cmd}"
 }
 
@@ -11814,7 +11906,12 @@ function exec_et_onlyap_attack() {
 	launch_fake_ap
 	set_network_interface_data
 	set_dhcp_config
-	set_std_internet_routing_rules
+	if ! set_std_internet_routing_rules; then
+		kill_et_windows
+		restore_et_interface
+		clean_tmpfiles
+		return 1
+	fi
 	launch_dhcp_server
 	exec_et_deauth
 	set_et_control_script
@@ -11844,7 +11941,12 @@ function exec_et_sniffing_attack() {
 	launch_fake_ap
 	set_network_interface_data
 	set_dhcp_config
-	set_std_internet_routing_rules
+	if ! set_std_internet_routing_rules; then
+		kill_et_windows
+		restore_et_interface
+		clean_tmpfiles
+		return 1
+	fi
 	launch_dhcp_server
 	exec_et_deauth
 	launch_ettercap_sniffing
@@ -11878,7 +11980,12 @@ function exec_et_sniffing_sslstrip2_attack() {
 	launch_fake_ap
 	set_network_interface_data
 	set_dhcp_config
-	set_std_internet_routing_rules
+	if ! set_std_internet_routing_rules; then
+		kill_et_windows
+		restore_et_interface
+		clean_tmpfiles
+		return 1
+	fi
 	launch_dhcp_server
 	exec_et_deauth
 	launch_bettercap_sniffing
@@ -11912,7 +12019,12 @@ function exec_et_sniffing_sslstrip2_beef_attack() {
 	launch_fake_ap
 	set_network_interface_data
 	set_dhcp_config
-	set_std_internet_routing_rules
+	if ! set_std_internet_routing_rules; then
+		kill_et_windows
+		restore_et_interface
+		clean_tmpfiles
+		return 1
+	fi
 	launch_dhcp_server
 	exec_et_deauth
 	if [ "${beef_found}" -eq 1 ]; then
@@ -11958,7 +12070,12 @@ function exec_et_captive_portal_attack() {
 	launch_fake_ap
 	set_network_interface_data
 	set_dhcp_config
-	set_std_internet_routing_rules
+	if ! set_std_internet_routing_rules; then
+		kill_et_windows
+		restore_et_interface
+		clean_tmpfiles
+		return 1
+	fi
 	launch_dhcp_server
 	exec_et_deauth
 	set_et_control_script
@@ -12536,10 +12653,18 @@ function set_std_internet_routing_rules() {
 
 	debug_print
 
-	control_routing_status "start"
+	local state_lock
+	exec {state_lock}>"${system_tmpdir}.state.lock" || return 1
+	flock -x "${state_lock}" || return 1
 	if [ ! -f "${system_tmpdir}${routing_tmp_file}" ]; then
-		save_iptables_nftables
+		if ! save_iptables_nftables; then
+			echo "Failed to save firewall rules" >&2
+			flock -u "${state_lock}"
+			exec {state_lock}>&-
+			return 1
+		fi
 	fi
+	control_routing_status "start" "locked"
 
 	ip addr add "${et_ip_router}/${std_c_mask}" dev "${interface}" > /dev/null 2>&1
 	ip route add "${et_ip_range}/${std_c_mask_cidr}" dev "${interface}" table local proto static scope link > /dev/null 2>&1
@@ -12600,6 +12725,8 @@ function set_std_internet_routing_rules() {
 		"${iptables_cmd}" -A input_"${airgeddon_instance_name}" -i "${interface}" -p icmp --icmp-type 8 -d "${et_ip_router}/${ip_mask}" -m state --state NEW,ESTABLISHED,RELATED -j ACCEPT
 		"${iptables_cmd}" -A input_"${airgeddon_instance_name}" -d "${et_ip_router}/${ip_mask}" -j DROP
 	fi
+	flock -u "${state_lock}"
+	exec {state_lock}>&-
 	sleep 2
 }
 
@@ -17919,7 +18046,8 @@ function exit_script_option() {
 		echo -e "${green_color} Ok\r${normal_color}"
 	fi
 
-	if [ "${routing_modified}" -eq 1 ]; then
+	if [ "${routing_modified}" -eq 1 ] ||
+		{ [ -f "${system_tmpdir}${routing_tmp_file}" ] && is_last_airgeddon_instance; }; then
 		action_on_exit_taken=1
 		language_strings "${language}" 297 "multiline"
 		clean_routing_rules
@@ -17972,7 +18100,8 @@ function hardcore_exit() {
 		eval "${networkmanager_cmd} > /dev/null 2>&1"
 	fi
 
-	if [ "${routing_modified}" -eq 1 ]; then
+	if [ "${routing_modified}" -eq 1 ] ||
+		{ [ -f "${system_tmpdir}${routing_tmp_file}" ] && is_last_airgeddon_instance; }; then
 		clean_routing_rules
 	fi
 
@@ -20111,11 +20240,17 @@ function env_vars_values_validation() {
 	declare -gA errors_on_configuration_vars
 	forced_6ghz_disabled_by_5ghz=0
 	forced_5ghz_enabled_by_6ghz=0
+	local config_line config_value
 
 	for item in "${ARRAY_ENV_VARS_ELEMENTS[@]}"; do
 		if [ -z "${!item}" ]; then
-			if grep "${item}" "${rc_path}" > /dev/null; then
-				eval "export $(grep "${item}" "${rc_path}")"
+			config_line=$(grep -m 1 -E "^[[:space:]]*${item}=" "${rc_path}")
+			if [ -n "${config_line}" ]; then
+				config_value="${config_line#*=}"
+				if [[ "${config_value}" == \"*\" ]] || [[ "${config_value}" == \'*\' ]]; then
+					config_value="${config_value:1:${#config_value}-2}"
+				fi
+				export "${item}=${config_value}"
 			else
 				if echo "${ARRAY_ENV_BOOLEAN_VARS_ELEMENTS[@]}" | grep -q "${item}"; then
 					eval "export ${item}=${boolean_options_env_vars[${item},'default_value']}"
@@ -20831,23 +20966,34 @@ function download_last_version() {
 	rewrite_script_with_custom_beef "search"
 
 	local script_file_downloaded=0
-
-	if download_language_strings_file; then
-
-		get_current_permanent_language
-
-		if timeout -s SIGTERM 15 curl -L ${urlscript_directlink} -s -o "${0}"; then
-			script_file_downloaded=1
-		else
-			http_proxy_detect
-			if [ "${http_proxy_set}" -eq 1 ]; then
-
-				if timeout -s SIGTERM 15 curl --proxy "${http_proxy}" -L ${urlscript_directlink} -s -o "${0}"; then
+	local script_candidate language_candidate language_backup script_version language_version
+	script_candidate=$(mktemp "${scriptfolder}.airgeddon-update.XXXXXX") || return 1
+	language_candidate=$(mktemp "${scriptfolder}.language-update.XXXXXX") || { rm -f "${script_candidate}"; return 1; }
+	language_backup=$(mktemp "${scriptfolder}.language-backup.XXXXXX") || { rm -f "${script_candidate}" "${language_candidate}"; return 1; }
+	if download_shell_file "${urlscript_directlink}" "${script_candidate}" &&
+		download_shell_file "${urlscript_language_strings_file}" "${language_candidate}"; then
+		script_version=$(sed -n 's/^language_strings_expected_version="\([^"]*\)".*/\1/p' "${script_candidate}" | head -n 1)
+		language_version=$(sed -n 's/^[[:space:]]*language_strings_version="\([^"]*\)".*/\1/p' "${language_candidate}" | head -n 1)
+		if [ -n "${script_version}" ] && [ "${script_version}" = "${language_version}" ] &&
+			grep -q 'function main()' "${script_candidate}" &&
+			grep -q 'function initialize_language_strings()' "${language_candidate}" &&
+			cp -p "${scriptfolder}${language_strings_file}" "${language_backup}" &&
+			chmod +x "${script_candidate}" "${language_candidate}"; then
+			get_current_permanent_language
+			if mv -f "${language_candidate}" "${scriptfolder}${language_strings_file}"; then
+				if mv -f "${script_candidate}" "${scriptfolder}${scriptname}"; then
 					script_file_downloaded=1
+					source "${scriptfolder}${language_strings_file}"
+				else
+					if ! mv -f "${language_backup}" "${scriptfolder}${language_strings_file}"; then
+						echo "Could not restore language file; backup is at ${language_backup}" >&2
+						language_backup=""
+					fi
 				fi
 			fi
 		fi
 	fi
+	rm -f "${script_candidate}" "${language_candidate}" "${language_backup}"
 
 	if [ "${script_file_downloaded}" -eq 1 ]; then
 
