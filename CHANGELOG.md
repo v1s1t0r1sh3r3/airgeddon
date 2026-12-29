@@ -1,5 +1,5 @@
 ### 12.11
- - 
+ - Fixed incomplete xterm command escaping (Thank you to "thecasual")
 
 ### 12.10
  - Fixed tmux sessions remaining active when the session handoff fails

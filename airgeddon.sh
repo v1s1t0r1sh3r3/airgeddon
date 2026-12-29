@@ -5052,7 +5052,7 @@ function set_wep_key_script() {
 
 			xterm_parameters="\${1}"
 			tmux_command_line="\${2}"
-			xterm_command_line="\"\${2}\""
+			printf -v xterm_command_line "%q" "\${2}"
 			window_name="\${3}"
 			command_tail=" > /dev/null 2>&1 &"
 
@@ -5252,7 +5252,7 @@ function set_wep_script() {
 
 			xterm_parameters="\${1}"
 			tmux_command_line="\${2}"
-			xterm_command_line="\"\${2}\""
+			printf -v xterm_command_line "%q" "\${2}"
 			window_name="\${3}"
 			command_tail=" > /dev/null 2>&1 &"
 
@@ -20556,7 +20556,7 @@ function manage_output() {
 
 	xterm_parameters="${1}"
 	tmux_command_line="${2}"
-	xterm_command_line="\"${2}\""
+	printf -v xterm_command_line "%q" "${2}"
 	window_name="${3}"
 	command_tail=" > /dev/null 2>&1 &"
 
