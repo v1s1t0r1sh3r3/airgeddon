@@ -12050,7 +12050,7 @@ function set_hostapd_mana_config() {
 	{
 	echo -e "interface=${interface}"
 	echo -e "driver=nl80211"
-	echo -e "ssid=${essid}"
+	printf "ssid=%s\n" "${essid//[$'\n\r']/}"
 	echo -e "bssid=${et_bssid}"
 	echo -e "mana_wpaout=${tmpdir}${hostapd_mana_out}"
 	echo -e "wpa=2"
@@ -12106,7 +12106,7 @@ function set_hostapd_config() {
 	{
 	echo -e "interface=${interface}"
 	echo -e "driver=nl80211"
-	echo -e "ssid=${et_essid}"
+	printf "ssid=%s\n" "${et_essid//[$'\n\r']/}"
 	echo -e "bssid=${et_bssid}"
 	echo -e "channel=${channel}"
 	echo -e "wpa=0"
@@ -12170,7 +12170,7 @@ function set_hostapd_wpe_config() {
 	{
 	echo -e "interface=${interface}"
 	echo -e "driver=nl80211"
-	echo -e "ssid=${essid}"
+	printf "ssid=%s\n" "${essid//[$'\n\r']/}"
 	echo -e "bssid=${et_bssid}"
 	echo -e "channel=${channel}"
 	echo -e "eap_server=1"
