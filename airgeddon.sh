@@ -5551,11 +5551,11 @@ function set_wep_script() {
 				wep_chopchop_attack
 			fi
 
-			ivs_cmd="grep WEP ${tmpdir}${wep_data}*.csv --exclude=*kismet* | head -n 1 "
+			ivs_cmd="grep -i '^${bssid},' ${tmpdir}${wep_data}*.csv --exclude=*kismet* | head -n 1 "
 			ivs_cmd+="| awk '{print \\\$11}' FS=',' | sed 's/ //g'"
 
 			current_ivs=\$(eval "\${ivs_cmd}")
-			if [[ "\${current_ivs}" -ge 5000 ]] && [[ "\${wep_aircrack_launched}" -eq 0 ]]; then
+			if [[ "\${current_ivs}" =~ ^[0-9]+$ ]] && [[ "\${current_ivs}" -ge 5000 ]] && [[ "\${wep_aircrack_launched}" -eq 0 ]]; then
 				wep_aircrack_launched=1
 
 				manage_output "+j -bg \"#000000\" -fg \"#FFFF00\" -geometry ${g5_bottomright_window} -T \"Decrypting WEP Key\"" "aircrack-ng \"${tmpdir}${wep_data}\"*.cap -l \"${tmpdir}${wepdir}wepkey.txt\"" "Decrypting WEP Key" "active"
