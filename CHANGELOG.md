@@ -1,4 +1,5 @@
 ### 12.11
+ - Fixed security vulnerability - [GHSA-495h-hf54-q43c](https://github.com/v1s1t0r1sh3r3/airgeddon/security/advisories/GHSA-495h-hf54-q43c)
  - Fixed incomplete xterm command escaping (Thank you to "thecasual")
 
 ### 12.10
