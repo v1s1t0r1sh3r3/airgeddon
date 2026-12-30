@@ -5198,12 +5198,14 @@ function set_wep_key_script() {
 		rm -rf "${tmpdir}${wepdir}${wep_processes_file}"
 		touch "${tmpdir}${wepdir}${wep_processes_file}" > /dev/null 2>&1
 		if [ "\${wep_key_found}" -eq 1 ]; then
+			printf "%s" "\${wep_ascii_key}" > "${tmpdir}${wepdir}wepkey_ascii.txt"
 			wep_key_cmd="echo -e '\t${yellow_color}${wep_texts[${language},5]} ${white_color}// ${blue_color}BSSID: ${normal_color}${bssid} ${yellow_color}// ${blue_color}${wep_texts[${language},2]}: ${normal_color}${channel} ${yellow_color}// ${blue_color}${wep_texts[${language},7]}: ${normal_color}${target_band_id} ${yellow_color}// ${blue_color}ESSID: ${normal_color}${essid}'"
 			wep_key_cmd+="&& echo"
 			wep_key_cmd+="&& echo -e '\t${blue_color}${wep_texts[${language},4]}${normal_color}'"
 			wep_key_cmd+="&& echo"
 			wep_key_cmd+="&& echo -en '\t${blue_color}ASCII: ${normal_color}'"
-			wep_key_cmd+="&& echo -en '\${wep_ascii_key}'"
+			wep_key_cmd+="&& cat '${tmpdir}${wepdir}wepkey_ascii.txt'"
+			wep_key_cmd+="&& rm -f '${tmpdir}${wepdir}wepkey_ascii.txt'"
 			wep_key_cmd+="&& echo"
 			wep_key_cmd+="&& echo -en '\t${blue_color}${wep_texts[${language},3]}: ${normal_color}'"
 			wep_key_cmd+="&& echo -en '\${wep_hex_key}'"
