@@ -9753,7 +9753,7 @@ function check_valid_file_to_clean() {
 
 	option_counter=0
 	for item in ${nets_from_file}; do
-		if [[ ${item} =~ ^[0-9a-fA-F]{2}: ]]; then
+		if [[ ${item} =~ ^([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$ ]]; then
 			option_counter=$((option_counter + 1))
 		fi
 	done
@@ -9908,7 +9908,7 @@ function check_bssid_in_captured_file() {
 	local option_counter
 	option_counter=0
 	for item in ${nets_from_file}; do
-		if [[ ${item} =~ ^[0-9a-fA-F]{2}: ]]; then
+		if [[ ${item} =~ ^([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$ ]]; then
 			option_counter=$((option_counter + 1))
 			bssids_detected[${option_counter}]=${item}
 		fi
@@ -9917,7 +9917,7 @@ function check_bssid_in_captured_file() {
 	if [[ "${3}" = "also_pmkid" ]] && [[ -n "${nets_from_file2}" ]]; then
 		option_counter=0
 		for item in ${nets_from_file2}; do
-			if [[ ${item} =~ ^[0-9a-fA-F]{2}: ]]; then
+			if [[ ${item} =~ ^([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$ ]]; then
 				option_counter=$((option_counter + 1))
 				bssids_detected_pmkid[${option_counter}]=${item}
 			fi
@@ -10049,7 +10049,7 @@ function select_wpa_bssid_target_from_captured_file() {
 	declare -A bssids_detected
 	option_counter=0
 	for item in ${nets_from_file}; do
-		if [[ ${item} =~ ^[0-9a-fA-F]{2}: ]]; then
+		if [[ ${item} =~ ^([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$ ]]; then
 			option_counter=$((option_counter + 1))
 			bssids_detected[${option_counter}]=${item}
 		fi
@@ -10075,7 +10075,7 @@ function select_wpa_bssid_target_from_captured_file() {
 	if [ "${option_counter}" -gt 1 ]; then
 		option_counter=0
 		for item in ${nets_from_file}; do
-			if [[ ${item} =~ ^[0-9a-fA-F]{2}: ]]; then
+			if [[ ${item} =~ ^([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$ ]]; then
 
 				option_counter=$((option_counter + 1))
 
@@ -10087,9 +10087,9 @@ function select_wpa_bssid_target_from_captured_file() {
 
 				echo -n "${option_counter}.${space}${item}"
 			elif [[ ${item} =~ \)$ ]]; then
-				echo -en "${item}\r\n"
+				printf '%s\r\n' "${item}"
 			else
-				echo -en " ${item} "
+				printf ' %s ' "${item}"
 			fi
 		done
 		print_hint

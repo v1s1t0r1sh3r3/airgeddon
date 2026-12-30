@@ -1,4 +1,5 @@
 ### 12.11
+ - Improved validation of BSSIDs extracted from capture files
  - Improved security in hostapd configuration generation
  - Improved security in WEP attacks (Thank you to "thecasual")
  - Fixed security vulnerability - [GHSA-495h-hf54-q43c](https://github.com/v1s1t0r1sh3r3/airgeddon/security/advisories/GHSA-495h-hf54-q43c)
