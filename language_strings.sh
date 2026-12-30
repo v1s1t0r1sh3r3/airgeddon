@@ -10940,7 +10940,7 @@ function initialize_language_strings() {
 	arr["POLISH",702]="Dziękujemy naszym obecnym sponsorom za wsparcie:"
 	arr["GERMAN",702]="Danke an unsere aktuellen Sponsoren für ihre Unterstützung:"
 	arr["TURKISH",702]="Mevcut sponsorlarımıza destekleri için teşekkür ederiz:"
-	arr["ARABIC",702]="\${pending_of_translation} :الحاليين لرعايتهم شكرًا لرعاتنا"
+	arr["ARABIC",702]=":شكرًا لرعاتنا الحاليين على دعمهم"
 	arr["CHINESE",702]="\${pending_of_translation} 感谢当前赞助商的支持:"
 
 	arr["ENGLISH",703]="The hashcat version you have installed (\${hashcat_version}) is greater or equal than \${hashcat_hcx_conversion_version} so you need to convert the capture files, airgeddon will do this automatically. To do this you need a converter that is not present on your system (hcxpcapngtool command from hcxtools package), install it to be able to perform this attack"
@@ -12998,7 +12998,7 @@ function initialize_language_strings() {
 	arr["POLISH",849]="główny interfejs"
 	arr["GERMAN",849]="Hauptschnittstelle"
 	arr["TURKISH",849]="ana arayüz"
-	arr["ARABIC",849]="\${pending_of_translation} الواجهة الرئيسية"
+	arr["ARABIC",849]="الواجهة الرئيسية"
 	arr["CHINESE",849]="\${pending_of_translation} 主接口"
 
 	arr["ENGLISH",850]="secondary interface"
@@ -13012,7 +13012,7 @@ function initialize_language_strings() {
 	arr["POLISH",850]="dodatkowy interfejs"
 	arr["GERMAN",850]="sekundäre Schnittstelle"
 	arr["TURKISH",850]="ikincil arayüz"
-	arr["ARABIC",850]="\${pending_of_translation} الواجهة الثانوية"
+	arr["ARABIC",850]="الواجهة الثانية"
 	arr["CHINESE",850]="\${pending_of_translation} 辅助接口"
 
 	arr["ENGLISH",851]="Another airgeddon instance already has the same physical wireless adapter registered as its \${conflicting_interface_role} (\${normal_color}\${conflicting_interface_name} / \${conflicting_interface_phy}\${yellow_color})"
@@ -13026,7 +13026,7 @@ function initialize_language_strings() {
 	arr["POLISH",851]="Inna instancja airgeddon ma już ten sam fizyczny adapter bezprzewodowy zarejestrowany jako \${conflicting_interface_role} (\${normal_color}\${conflicting_interface_name} / \${conflicting_interface_phy}\${yellow_color})"
 	arr["GERMAN",851]="Eine andere airgeddon-Instanz hat denselben physischen WLAN-Adapter bereits als \${conflicting_interface_role} registriert (\${normal_color}\${conflicting_interface_name} / \${conflicting_interface_phy}\${yellow_color})"
 	arr["TURKISH",851]="Başka bir airgeddon örneğinde aynı fiziksel kablosuz adaptör \${conflicting_interface_role} olarak zaten kayıtlı (\${normal_color}\${conflicting_interface_name} / \${conflicting_interface_phy}\${yellow_color})"
-	arr["ARABIC",851]="\${pending_of_translation} (\${normal_color}\${conflicting_interface_name} / \${conflicting_interface_phy}\${yellow_color}) \${conflicting_interface_role} كمحول لاسلكي فعلي نفسه airgeddon قامت نسخة أخرى من بتسجيل"
+	arr["ARABIC",851]="(\${normal_color}\${conflicting_interface_name} / \${conflicting_interface_phy}\${yellow_color}) سجّلت بالفعل نفس المحول اللاسلكي بصفته \${conflicting_interface_role} airgeddon نسخة أخرى من"
 	arr["CHINESE",851]="\${pending_of_translation} 另一个 airgeddon 实例已将同一物理无线适配器注册为其 \${conflicting_interface_role}（\${normal_color}\${conflicting_interface_name} / \${conflicting_interface_phy}\${yellow_color}）"
 
 	arr["ENGLISH",852]="Simultaneous operations cannot be performed with the same wireless adapter. Errors may occur unless you know exactly what you are doing"
@@ -13040,7 +13040,7 @@ function initialize_language_strings() {
 	arr["POLISH",852]="Nie można wykonywać jednoczesnych operacji przy użyciu tego samego adaptera bezprzewodowego. Mogą wystąpić błędy, jeśli nie wiesz dokładnie, co robisz"
 	arr["GERMAN",852]="Gleichzeitige Vorgänge können nicht mit demselben WLAN-Adapter ausgeführt werden. Es können Fehler auftreten, wenn du nicht genau weißt, was du tust"
 	arr["TURKISH",852]="Aynı kablosuz adaptörle eş zamanlı işlemler gerçekleştirilemez. Tam olarak ne yaptığını bilmiyorsan hatalar oluşabilir"
-	arr["ARABIC",852]="\${pending_of_translation} قد تحدث أخطاء ما لم تكن تعرف بالضبط ما تفعله. لا يمكن تنفيذ عمليات متزامنة باستخدام المحول اللاسلكي نفسه"
+	arr["ARABIC",852]="لا يمكن تنفيذ عمليتين متزامنتين باستخدام نفس المحول اللاسلكي. قد تحدث أخطاء إلا إذا كنت تعرف ما تفعله بالضبط"
 	arr["CHINESE",852]="\${pending_of_translation} 无法使用同一个无线适配器同时执行操作。除非你确切知道自己在做什么，否则可能会发生错误"
 
 	arr["ENGLISH",853]="Thanks to our former sponsors for their past support:"
@@ -13054,7 +13054,7 @@ function initialize_language_strings() {
 	arr["POLISH",853]="Dziękujemy naszym byłym sponsorom za ich wcześniejsze wsparcie:"
 	arr["GERMAN",853]="Danke an unsere ehemaligen Sponsoren für ihre bisherige Unterstützung:"
 	arr["TURKISH",853]="Geçmişteki destekleri için eski sponsorlarımıza teşekkür ederiz:"
-	arr["ARABIC",853]="\${pending_of_translation} :السابقين دعمهم على شكرًا لرعاتنا"
+	arr["ARABIC",853]=":شكرًا لرعاتنا السابقين على دعمهم لنا"
 	arr["CHINESE",853]="\${pending_of_translation} 感谢以前的赞助商过去给予的支持:"
 
 	arr["ENGLISH",854]="Unable to identify the interface in monitor mode after running airmon-ng. Select the interface again to check its current name and mode"
@@ -13068,7 +13068,7 @@ function initialize_language_strings() {
 	arr["POLISH",854]="Nie udało się zidentyfikować interfejsu w trybie monitorowania po uruchomieniu airmon-ng. Wybierz interfejs ponownie, aby sprawdzić jego aktualną nazwę i tryb"
 	arr["GERMAN",854]="Das Interface im Monitor-Modus konnte nach dem Ausführen von airmon-ng nicht ermittelt werden. Wähle das Interface erneut aus, um seinen aktuellen Namen und Modus zu prüfen"
 	arr["TURKISH",854]="airmon-ng çalıştırıldıktan sonra izleme modundaki arayüz belirlenemedi. Geçerli adını ve modunu kontrol etmek için arayüzü yeniden seç"
-	arr["ARABIC",854]="\${pending_of_translation} .اختر الواجهة مجددًا للتحقق من اسمها ووضعها الحاليين .airmon-ng بعد تشغيل monitor mode تعذر تحديد الواجهة في وضع"
+	arr["ARABIC",854]="اختر الواجهة مرة أخرى للتحقق من اسمها ووضعها الحاليين .airmon-ng بعد تشغيل monitor لا يمكن التعرف على الواجهة في وضع"
 	arr["CHINESE",854]="\${pending_of_translation} 运行 airmon-ng 后无法识别处于监听模式的接口。请重新选择接口以检查其当前名称和模式"
 
 	arr["ENGLISH",855]="Unable to identify the interface in the requested mode. Select the interface again to check its current name and mode"
@@ -13082,7 +13082,7 @@ function initialize_language_strings() {
 	arr["POLISH",855]="Nie udało się zidentyfikować interfejsu w żądanym trybie. Wybierz interfejs ponownie, aby sprawdzić jego aktualną nazwę i tryb"
 	arr["GERMAN",855]="Das Interface im angeforderten Modus konnte nicht ermittelt werden. Wähle das Interface erneut aus, um seinen aktuellen Namen und Modus zu prüfen"
 	arr["TURKISH",855]="İstenen moddaki arayüz belirlenemedi. Geçerli adını ve modunu kontrol etmek için arayüzü yeniden seç"
-	arr["ARABIC",855]="\${pending_of_translation} اختر الواجهة مجددًا للتحقق من اسمها ووضعها الحاليين .تعذر تحديد الواجهة في الوضع المطلوب"
+	arr["ARABIC",855]="لا يمكن التعرف على الواجهة في الوضع المطلوب. اختر الواجهة مرة أخرى للتحقق من اسمها ووضعها الحاليين"
 	arr["CHINESE",855]="\${pending_of_translation} 无法识别处于所请求模式的接口。请重新选择接口以检查其当前名称和模式"
 }
 
