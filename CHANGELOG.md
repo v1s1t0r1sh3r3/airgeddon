@@ -1,4 +1,5 @@
 ### 12.11
+ - Restricted access to captive portal internal files
  - Improved validation of BSSIDs extracted from capture files
  - Improved security in hostapd configuration generation
  - Improved security in WEP attacks (Thank you to "thecasual")

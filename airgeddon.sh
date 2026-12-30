@@ -13821,6 +13821,7 @@ function set_webserver_config() {
 	{
 	echo -e "server.document-root = \"${tmpdir}${webdir}\"\n"
 	echo -e "server.modules = ("
+	echo -e "\"mod_access\","
 	echo -e "\"mod_auth\","
 	echo -e "\"mod_cgi\","
 	echo -e "\"mod_redirect\","
@@ -13834,6 +13835,7 @@ function set_webserver_config() {
 	echo -e "server.port = ${www_port}\n"
 	echo -e "index-file.names = (\"${indexfile}\")"
 	echo -e "server.error-handler-404 = \"/\"\n"
+	echo -e "url.access-deny = (\"${attemptsfile}\", \"${currentpassfile}\", \"${et_successfile}\")\n"
 	echo -e "mimetype.assign = ("
 	echo -e "\".css\" => \"text/css\","
 	echo -e "\".htm\" => \"text/html\","
