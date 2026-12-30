@@ -5118,7 +5118,7 @@ function set_wep_key_script() {
 				echo -e "BSSID: ${bssid}"
 				echo -e "${wep_texts[${language},2]}: ${channel}"
 				echo -e "${wep_texts[${language},7]}: ${target_band_id}"
-				echo -e "ESSID: ${essid}"
+				echo "ESSID: "$(quote_for_shell "${essid}")
 				echo ""
 				echo "---------------"
 				echo ""
@@ -5199,7 +5199,7 @@ function set_wep_key_script() {
 		touch "${tmpdir}${wepdir}${wep_processes_file}" > /dev/null 2>&1
 		if [ "\${wep_key_found}" -eq 1 ]; then
 			printf "%s" "\${wep_ascii_key}" > "${tmpdir}${wepdir}wepkey_ascii.txt"
-			wep_key_cmd="echo -e '\t${yellow_color}${wep_texts[${language},5]} ${white_color}// ${blue_color}BSSID: ${normal_color}${bssid} ${yellow_color}// ${blue_color}${wep_texts[${language},2]}: ${normal_color}${channel} ${yellow_color}// ${blue_color}${wep_texts[${language},7]}: ${normal_color}${target_band_id} ${yellow_color}// ${blue_color}ESSID: ${normal_color}${essid}'"
+			wep_key_cmd="echo -e '\t${yellow_color}${wep_texts[${language},5]} ${white_color}// ${blue_color}BSSID: ${normal_color}${bssid} ${yellow_color}// ${blue_color}${wep_texts[${language},2]}: ${normal_color}${channel} ${yellow_color}// ${blue_color}${wep_texts[${language},7]}: ${normal_color}${target_band_id} ${yellow_color}// ${blue_color}ESSID: ${normal_color}'"$(quote_for_shell "$(quote_for_shell "${essid}")")
 			wep_key_cmd+="&& echo"
 			wep_key_cmd+="&& echo -e '\t${blue_color}${wep_texts[${language},4]}${normal_color}'"
 			wep_key_cmd+="&& echo"
@@ -12860,7 +12860,7 @@ function set_wps_attack_script() {
 			echo -e "BSSID: ${wps_bssid}"
 			echo -e "${wps_texts[${language},2]}: ${wps_channel}"
 			echo -e "${wps_texts[${language},3]}: ${wps_target_band_id}"
-			echo -e "ESSID: ${wps_essid}"
+			echo "ESSID: "$(quote_for_shell "$(printf "%b" "${wps_essid}")")
 			echo ""
 			echo "---------------"
 			echo ""
@@ -13369,7 +13369,7 @@ function set_enterprise_control_script() {
 				tput ed
 			fi
 
-			echo -e "\t${yellow_color}${enterprise_texts[${language},0]} ${white_color}// ${blue_color}BSSID: ${normal_color}${bssid} ${yellow_color}// ${blue_color}${enterprise_texts[${language},1]}: ${normal_color}\${et_control_window_channel} ${yellow_color}// ${blue_color}${enterprise_texts[${language},12]}: ${normal_color}\${et_control_window_band} ${yellow_color}// ${blue_color}ESSID: ${normal_color}${essid}"
+			echo -e "\t${yellow_color}${enterprise_texts[${language},0]} ${white_color}// ${blue_color}BSSID: ${normal_color}${bssid} ${yellow_color}// ${blue_color}${enterprise_texts[${language},1]}: ${normal_color}\${et_control_window_channel} ${yellow_color}// ${blue_color}${enterprise_texts[${language},12]}: ${normal_color}\${et_control_window_band} ${yellow_color}// ${blue_color}ESSID: ${normal_color}"$(quote_for_shell "${essid}")
 			echo
 			echo -e "\t${green_color}${enterprise_texts[${language},2]}${normal_color}"
 
@@ -13538,7 +13538,7 @@ function set_et_control_script() {
 				echo "BSSID: ${bssid}"
 				echo "${et_misc_texts[${language},1]}: ${channel}"
 				echo "${et_misc_texts[${language},30]}: ${target_band_id}"
-				echo "ESSID: ${essid}"
+				echo "ESSID: "$(quote_for_shell "${essid}")
 				echo ""
 				echo "---------------"
 				echo ""
@@ -13621,7 +13621,7 @@ function set_et_control_script() {
 	esac
 
 	cat >&7 <<-EOF
-			echo -e "\t${yellow_color}${et_misc_texts[${language},0]} ${white_color}// ${blue_color}BSSID: ${normal_color}${bssid} ${yellow_color}// ${blue_color}${et_misc_texts[${language},1]}: ${normal_color}\${et_control_window_channel} ${yellow_color}// ${blue_color}${et_misc_texts[${language},30]}: ${normal_color}\${et_control_window_band} ${yellow_color}// ${blue_color}ESSID: ${normal_color}${essid}"
+			echo -e "\t${yellow_color}${et_misc_texts[${language},0]} ${white_color}// ${blue_color}BSSID: ${normal_color}${bssid} ${yellow_color}// ${blue_color}${et_misc_texts[${language},1]}: ${normal_color}\${et_control_window_channel} ${yellow_color}// ${blue_color}${et_misc_texts[${language},30]}: ${normal_color}\${et_control_window_band} ${yellow_color}// ${blue_color}ESSID: ${normal_color}"$(quote_for_shell "${essid}")
 			echo
 			echo -e "\t${green_color}${et_misc_texts[${language},2]}${normal_color}"
 
@@ -13634,7 +13634,7 @@ function set_et_control_script() {
 			if [ "\${et_heredoc_mode}" = "et_captive_portal" ]; then
 				if [ -f "${tmpdir}${webdir}${et_successfile}" ]; then
 					clear
-					echo -e "\t${yellow_color}${et_misc_texts[${language},0]} ${white_color}// ${blue_color}BSSID: ${normal_color}${bssid} ${yellow_color}// ${blue_color}${et_misc_texts[${language},1]}: ${normal_color}${channel} ${yellow_color}// ${blue_color}${et_misc_texts[${language},30]}: ${normal_color}${target_band_id} ${yellow_color}// ${blue_color}ESSID: ${normal_color}${essid}"
+					echo -e "\t${yellow_color}${et_misc_texts[${language},0]} ${white_color}// ${blue_color}BSSID: ${normal_color}${bssid} ${yellow_color}// ${blue_color}${et_misc_texts[${language},1]}: ${normal_color}${channel} ${yellow_color}// ${blue_color}${et_misc_texts[${language},30]}: ${normal_color}${target_band_id} ${yellow_color}// ${blue_color}ESSID: ${normal_color}"$(quote_for_shell "${essid}")
 					echo
 					echo -e "\t${green_color}${et_misc_texts[${language},2]}${normal_color}"
 					echo -e "\t\${hours}:\${mins}:\${secs}"
@@ -14079,7 +14079,7 @@ function set_captive_portal_page() {
 	fi
 	echo -e "echo -e '\t\t\t\t<div class=\"title\">'"
 	echo -e "echo -e '\t\t\t\t\t<p>${et_misc_texts[${captive_portal_language},9]}</p>'"
-	echo -e "echo -e '\t\t\t\t\t<span class=\"bold\">${essid//[\`\']/}</span>'"
+	printf '%s %s\n' "printf '\t\t\t\t\t<span class=\"bold\">%s</span>\n'" "$(quote_for_shell "${essid}")"
 	echo -e "echo -e '\t\t\t\t</div>'"
 	echo -e "echo -e '\t\t\t\t<p>${et_misc_texts[${captive_portal_language},10]}</p>'"
 	echo -e "echo -e '\t\t\t\t<label>'"
@@ -15580,6 +15580,13 @@ function read_and_clean_path() {
 	eval "${1}=\$var"
 
 	eval "${settings}"
+}
+
+#Quote text as a single shell word
+function quote_for_shell() {
+
+	local quote="'\\''"
+	printf "'%s'" "${1//\'/${quote}}"
 }
 
 #Sanitize input used for paths

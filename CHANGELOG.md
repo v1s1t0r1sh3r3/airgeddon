@@ -2,6 +2,7 @@
  - Improved security in WEP attacks (Thank you to "thecasual")
  - Fixed security vulnerability - [GHSA-495h-hf54-q43c](https://github.com/v1s1t0r1sh3r3/airgeddon/security/advisories/GHSA-495h-hf54-q43c)
  - Fixed incomplete xterm command escaping (Thank you to "thecasual")
+ - Improved security when handling ESSIDs in generated attack scripts
 
 ### 12.10
  - Fixed tmux sessions remaining active when the session handoff fails
